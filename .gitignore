@@ -201,3 +201,7 @@ target/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+
+/project_inventory.txt
+/report_evidence/

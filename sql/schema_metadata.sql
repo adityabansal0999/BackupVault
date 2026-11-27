@@ -31,7 +31,7 @@ CREATE TABLE backups (
     backup_type ENUM('FULL') NOT NULL DEFAULT 'FULL',
     status ENUM('IN_PROGRESS','SUCCESS','FAILED') NOT NULL,
     verification_status ENUM('PENDING','PASS','FAIL') NOT NULL DEFAULT 'PENDING',
-    restore_test_status ENUM('PENDING','PASS','FAIL','NOT_RUN') NOT NULL DEFAULT 'NOT_RUN',
+    restore_test_status ENUM('PENDING','PASS','FAIL','NOT_RUN','UNVERIFIED') NOT NULL DEFAULT 'NOT_RUN',
     created_at DATETIME NOT NULL,
     completed_at DATETIME NULL,
     duration_seconds INT UNSIGNED NULL,
@@ -42,6 +42,20 @@ CREATE TABLE backups (
     INDEX idx_backups_created_at (created_at DESC),
     INDEX idx_backups_status (status),
     INDEX idx_backups_database (database_name)
+) ENGINE=InnoDB;
+
+CREATE TABLE backup_table_manifests (
+    backup_id BIGINT UNSIGNED NOT NULL,
+    table_name VARCHAR(128) NOT NULL,
+    row_count BIGINT UNSIGNED NOT NULL,
+    checksum BIGINT UNSIGNED NOT NULL,
+    captured_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (backup_id, table_name),
+    CONSTRAINT fk_backup_table_manifests_backup
+        FOREIGN KEY (backup_id)
+        REFERENCES backups(backup_id)
+        ON DELETE CASCADE
+        ON UPDATE NO ACTION
 ) ENGINE=InnoDB;
 
 CREATE TABLE backup_verifications (
@@ -68,7 +82,7 @@ CREATE TABLE restore_tests (
     row_count_original BIGINT UNSIGNED NULL,
     row_count_restored BIGINT UNSIGNED NULL,
     checksum_match BOOLEAN NULL,
-    status ENUM('RUNNING','PASS','FAIL') NOT NULL DEFAULT 'RUNNING',
+    status ENUM('RUNNING','PASS','FAIL','UNVERIFIED') NOT NULL DEFAULT 'RUNNING',
     error_message TEXT NULL,
     PRIMARY KEY (test_id),
     INDEX idx_restore_tests_backup (backup_id),

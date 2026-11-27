@@ -572,11 +572,10 @@ def _get_backup_table_manifest(backup_id):
             rows = cur.fetchall()
 
             if not rows:
-                raise ValueError(
-                    f"No data manifest exists for backup ID {backup_id}. "
-                    "This backup predates manifest tracking. "
-                    "Create a new backup before testing."
-                )
+                # Legacy backup: it predates backup-time manifest tracking.
+                # The caller may still perform a restore-only test, but must
+                # not claim that original data integrity was verified.
+                return None
 
             manifest = {}
 
@@ -670,6 +669,7 @@ def _drop_test_database(database_name):
 # ============================================================
 
 def _save_restore_test_result(
+    backup_id,
     test_id,
     row_count_original,
     row_count_restored,
@@ -677,7 +677,7 @@ def _save_restore_test_result(
     status,
     error_message,
 ):
-    """Save the final automated test result."""
+    """Save the test result and its denormalized backup status atomically."""
 
     conn = get_conn()
 
@@ -697,6 +697,11 @@ def _save_restore_test_result(
                     else None,
                     test_id,
                 ),
+            )
+
+            cur.execute(
+                load_sql("update_backup_restore_test_status"),
+                (status, backup_id),
             )
 
             conn.commit()
@@ -829,6 +834,12 @@ def test_restore_auto(backup_id):
             )
 
             test_id = cur.lastrowid
+
+            cur.execute(
+                load_sql("update_backup_restore_test_status"),
+                ("PENDING", backup_id),
+            )
+
             conn.commit()
 
         finally:
@@ -861,33 +872,41 @@ def test_restore_auto(backup_id):
 
     try:
         # Read the manifest captured when this backup was created.
-        expected_manifest = _get_backup_table_manifest(
-            backup_id
-        )
+        # A missing manifest means this is a legacy backup.
+        expected_manifest = _get_backup_table_manifest(backup_id)
+        manifest_available = expected_manifest is not None
 
-        expected_table_names = sorted(
-            expected_manifest.keys()
-        )
+        if manifest_available:
+            expected_table_names = sorted(
+                expected_manifest.keys()
+            )
 
-        expected_row_counts = {
-            name: item["row_count"]
-            for name, item in expected_manifest.items()
-        }
+            expected_row_counts = {
+                name: item["row_count"]
+                for name, item in expected_manifest.items()
+            }
 
-        expected_checksums = {
-            name: item["checksum"]
-            for name, item in expected_manifest.items()
-        }
+            expected_checksums = {
+                name: item["checksum"]
+                for name, item in expected_manifest.items()
+            }
 
-        row_count_original = sum(
-            expected_row_counts.values()
-        )
+            row_count_original = sum(
+                expected_row_counts.values()
+            )
+        else:
+            # There is no trustworthy backup-time reference for comparison.
+            # Keep these fields NULL rather than inventing an original count
+            # or reporting a checksum match.
+            row_count_original = None
+            checksum_match = None
 
         # Create isolated temporary database.
         _create_test_database(test_database)
         database_created = True
 
-        # Restore selected backup.
+        # Restore selected backup. This still checks whether the dump can be
+        # imported successfully, even when its original manifest is absent.
         restore_result = restore_backup(
             backup["file_name"],
             test_database,
@@ -910,38 +929,49 @@ def test_restore_auto(backup_id):
 
         row_count_restored = restored_stats["row_count"]
 
-        # Compare table names.
-        same_tables = (
-            expected_table_names
-            == restored_stats["table_names"]
-        )
-
-        # Compare individual table row counts.
-        same_row_counts = (
-            expected_row_counts
-            == restored_stats["row_counts"]
-        )
-
-        # Compare table checksums.
-        checksum_match = (
-            same_tables
-            and expected_checksums
-            == restored_stats["checksums"]
-        )
-
-        if (
-            same_tables
-            and same_row_counts
-            and checksum_match
-        ):
-            status = "PASS"
+        if not manifest_available:
+            # Restore succeeded and the database was readable, but there is
+            # no original manifest against which to prove data integrity.
+            status = "UNVERIFIED"
+            error_message = (
+                "Legacy backup restored successfully into a temporary database, "
+                "but no backup-time manifest exists. Original table names, "
+                "row counts and checksums could not be compared."
+            )
 
         else:
-            error_message = (
-                "Restored database does not match its "
-                "backup-time manifest. Check table names, "
-                "row counts and checksums."
+            # Compare table names.
+            same_tables = (
+                expected_table_names
+                == restored_stats["table_names"]
             )
+
+            # Compare individual table row counts.
+            same_row_counts = (
+                expected_row_counts
+                == restored_stats["row_counts"]
+            )
+
+            # Compare table checksums.
+            checksum_match = (
+                same_tables
+                and expected_checksums
+                == restored_stats["checksums"]
+            )
+
+            if (
+                same_tables
+                and same_row_counts
+                and checksum_match
+            ):
+                status = "PASS"
+
+            else:
+                error_message = (
+                    "Restored database does not match its "
+                    "backup-time manifest. Check table names, "
+                    "row counts and checksums."
+                )
 
     except KeyboardInterrupt:
         status = "FAIL"
@@ -995,6 +1025,7 @@ def test_restore_auto(backup_id):
 
         try:
             _save_restore_test_result(
+                backup_id,
                 test_id,
                 row_count_original,
                 row_count_restored,

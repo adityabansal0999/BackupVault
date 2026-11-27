@@ -91,3 +91,27 @@ def get_status_summary():
     finally:
         cur.close()
         conn.close()
+def get_latest_successful_backup_for_date(
+    start_at,
+    end_at,
+):
+    conn = get_conn()
+
+    try:
+        cur = conn.cursor(dictionary=True)
+
+        try:
+            cur.execute(
+                load_sql(
+                    "get_latest_successful_backup_for_date"
+                ),
+                (start_at, end_at),
+            )
+
+            return cur.fetchone()
+
+        finally:
+            cur.close()
+
+    finally:
+        conn.close()

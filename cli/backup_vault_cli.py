@@ -77,7 +77,6 @@ def list_backups(
             f"{row['created_by']}"
         )
 
-
 @app.command()
 def restore(
     date: str = typer.Option(..., "--date"),
@@ -86,25 +85,51 @@ def restore(
         "--target",
     ),
 ):
-    """Restore a verified backup into an existing empty database."""
-    from backend.app.repositories.backup_repo import list_backups
-    from backend.app.services.restore_service import restore_backup
+    """Restore the latest successful backup for a date."""
 
-    rows = list_backups(100)
+    from datetime import datetime, timedelta
 
-    matched = [
-        row for row in rows
-        if date in row["file_name"]
-    ]
+    from backend.app.repositories.backup_repo import (
+        get_latest_successful_backup_for_date,
+    )
 
-    if not matched:
-        rprint(f"[red]No backup found for: {date}[/red]")
+    from backend.app.services.restore_service import (
+        restore_backup,
+    )
+
+    try:
+        try:
+            selected_day = datetime.strptime(
+                date,
+                "%Y_%m_%d",
+            )
+
+        except ValueError:
+            selected_day = datetime.strptime(
+                date,
+                "%Y-%m-%d",
+            )
+
+    except ValueError:
+        raise typer.BadParameter(
+            "Use YYYY_MM_DD or YYYY-MM-DD."
+        )
+
+    selected = get_latest_successful_backup_for_date(
+        selected_day,
+        selected_day + timedelta(days=1),
+    )
+
+    if not selected:
+        rprint(
+            f"[red]No successful backup found for {date}[/red]"
+        )
         raise typer.Exit(code=1)
 
-    selected = matched[0]
     file_name = selected["file_name"]
 
     rprint("\n[bold]Restore details[/bold]")
+    rprint(f"Backup ID: {selected['backup_id']}")
     rprint(f"Backup: [cyan]{file_name}[/cyan]")
     rprint(f"Target database: [cyan]{target}[/cyan]")
     rprint("The target must already exist and be empty.")
@@ -132,17 +157,19 @@ def restore(
     if result["status"] == "SUCCESS":
         rprint("[green]Restore completed successfully.[/green]")
         rprint(result)
+
     else:
         rprint("[red]Restore failed.[/red]")
         rprint(result)
         raise typer.Exit(code=1)
-
+     
 
 @app.command()
 def test(
     backup: str = typer.Option(..., "--backup")
 ):
-    """Automatically test whether a backup can be restored."""
+    """Test whether a backup can be restored."""
+
     from backend.app.repositories.backup_repo import (
         get_backup_by_filename,
     )
@@ -150,43 +177,54 @@ def test(
         test_restore_auto,
     )
 
-    # Find the selected backup.
     row = get_backup_by_filename(backup)
 
     if not row:
         rprint(f"[red]Backup not found: {backup}[/red]")
         raise typer.Exit(code=1)
 
-    rprint("\n[bold]Automated Restore Test[/bold]")
+    rprint("\n[bold]Backup Recovery Test[/bold]")
     rprint(f"Backup ID: {row['backup_id']}")
     rprint(f"Backup file: {backup}")
-    rprint(
-        "A temporary database will be created, "
-        "tested and cleaned up."
-    )
+    rprint("A temporary database will be used for testing.")
 
     try:
         result = test_restore_auto(row["backup_id"])
-
     except Exception as exc:
-        rprint(
-            f"[red]Restore test could not complete: {exc}[/red]"
-        )
+        rprint(f"[red]Test could not complete: {exc}[/red]")
         raise typer.Exit(code=1)
 
-    if result["status"] == "PASS":
+    status = str(result.get("status", "")).upper()
+
+    if status == "PASS":
+        rprint("[green]Recovery test PASSED.[/green]")
+
+    elif status == "UNVERIFIED":
         rprint(
-            "[green]Automated restore test PASSED![/green]"
+            "[yellow]Legacy restore completed successfully.[/yellow]"
         )
+        rprint(
+            "The original manifest is unavailable, so "
+            "full data integrity could not be verified."
+        )
+        rprint(
+            "[yellow]Final status: UNVERIFIED[/yellow]"
+        )
+
+    elif status == "FAIL":
+        rprint("[red]Recovery test FAILED.[/red]")
+        rprint(result.get("error_message") or "See test details.")
+
     else:
-        rprint(
-            "[red]Automated restore test FAILED![/red]"
-        )
+        rprint(f"[yellow]Test status: {status}[/yellow]")
 
     rprint(result)
 
-    if result["status"] != "PASS":
+    if status == "FAIL":
         raise typer.Exit(code=1)
+    elif status not in ("PASS", "UNVERIFIED"):
+        raise typer.Exit(code=2)
+
 
 
 @app.command()

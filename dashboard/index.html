@@ -1,148 +1,253 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BackupVault</title>
-<link rel="stylesheet" href="style.css">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f5ef">
+  <meta name="description" content="BackupVault database backup and recovery dashboard">
+  <title>BackupVault — Database Backup &amp; Recovery</title>
+  <link rel="stylesheet" href="style.css?v=sage-2">
+  <script src="app.js?v=sage-2" defer></script>
 </head>
 <body>
-<div class="page">
-<header class="topbar">
-<div class="brand">
-<div class="logo">BV</div>
-<div>
-<h1>BackupVault</h1>
-<p>Daily protection for your databases</p>
-</div>
-</div>
-<div class="topActions">
-<span class="live"><span class="dot"></span> Live</span>
-<button class="btn primary" onclick="triggerBackup()">Create Backup Now</button>
-</div>
-</header>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Application navigation">
+      <a class="brand" href="#overview" data-page-link="overview">
+        <span class="brand-mark" aria-hidden="true">B</span>
+        <span class="brand-copy">
+          <strong>BackupVault</strong>
+          <small>Database backup &amp; recovery</small>
+        </span>
+      </a>
 
-<section class="stats">
-<div class="stat">
-<div class="statLabel">Latest Backup</div>
-<div class="statValue" id="lastFile">-</div>
-<div class="statMeta" id="lastMeta">Checking</div>
-</div>
-<div class="stat">
-<div class="statLabel">Next Scheduled Run</div>
-<div class="statValue" id="nextTime">Loading schedule...</div>
-<div class="statMeta" id="scheduleMeta">Loading schedule...</div>
-</div>
-<div class="stat">
-<div class="statLabel">Storage Used</div>
-<div class="statValue" id="totalStore">-</div>
-<div class="statMeta" id="totalCount">-</div>
-</div>
-<div class="stat">
-<div class="statLabel">Backup Success Rate</div>
-<div class="statValue" id="successRate">-</div>
-<div class="statMeta" id="healthMeta">Based on last 20 backups</div>
-</div>
-</section>
+      <div class="sidebar-label">WORKSPACE</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-link active" type="button" data-page="overview" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+          <span>Overview</span>
+        </button>
+        <button class="nav-link" type="button" data-page="backups">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+          <span>Backups</span>
+        </button>
+        <button class="nav-link" type="button" data-page="recovery">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7v5h5M4.8 12a7.5 7.5 0 1 0 2-5.1L4 12"/><path d="M12 8v4l2.5 1.5"/></svg>
+          <span>Recovery</span>
+        </button>
+        <button class="nav-link" type="button" data-page="alerts">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+          <span>Alerts</span>
+        </button>
+        <button class="nav-link" type="button" data-page="schedule">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17M8 13h3M8 16.5h6"/></svg>
+          <span>Schedule</span>
+        </button>
+        <button class="nav-link" type="button" data-page="cli">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>
+          <span>CLI guide</span>
+        </button>
+      </nav>
 
-<section class="controls">
-<div class="controlLeft">
-<div class="field">
-<label>Database</label>
-<select id="dbFilter" onchange="loadHistory()">
-<option value="">All databases</option>
-<option value="customer_db">customer_db</option>
-</select>
-</div>
-<div class="field">
-<label>From</label>
-<input type="date" id="fromDate">
-</div>
-<div class="field">
-<label>To</label>
-<input type="date" id="toDate">
-</div>
-<div class="field">
-<label>How Created</label>
-<select id="typeFilter" onchange="loadHistory()">
-<option value="">All</option>
-<option value="scheduler">Scheduled</option>
-<option value="manual">Manual</option>
-</select>
-</div>
-</div>
-<div class="controlRight">
-<button class="btn ghost" onclick="clearFilter()">Clear</button>
-<button class="btn" onclick="loadHistory()">Apply</button>
-</div>
-</section>
+      <div class="sidebar-bottom">
+        <div class="sidebar-note">
+          <span class="sidebar-note-mark" aria-hidden="true">✓</span>
+          <div>
+            <strong>Keep recovery ready</strong>
+            <small>Check backups, not just backup files.</small>
+          </div>
+        </div>
+        <div class="sidebar-foot">BackupVault · Local workspace</div>
+      </div>
+    </aside>
 
-<section class="panel">
-<div class="panelHead">
-<div>
-<h2>Backup History</h2>
-<p>Every backup shows which database, when it was created and how it was created. Manual and scheduled backups appear together.</p>
-</div>
-<span class="count" id="totalInfo">-</span>
-</div>
-<div class="tableWrap">
-<table>
-<thead>
-<tr>
-<th>When</th>
-<th>Database</th>
-<th>Backup File</th>
-<th>Size</th>
-<th>How Created</th>
-<th>Status</th>
-<th>Integrity</th>
-<th>Stored At</th>
-<th></th>
-</tr>
-</thead>
-<tbody id="historyBody">
-<tr><td colspan="9" class="empty">Loading backups</td></tr>
-</tbody>
-</table>
-</div>
-</section>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-heading">
+          <div class="eyebrow">DATABASE PROTECTION</div>
+          <h1 id="pageTitle">Overview</h1>
+          <p id="pageSubtitle">A clear view of recent backups, checks and recovery activity.</p>
+        </div>
+        <div class="topbar-actions">
+          <span id="connectionStatus" class="connection-status is-checking" role="status">
+            <span class="connection-dot" aria-hidden="true"></span>
+            <span id="connectionText">Checking connection</span>
+          </span>
+          <button class="button button-secondary" type="button" id="refreshButton">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 12-2L20 12M4 12l2.5 5a7 7 0 0 0 12-2"/></svg>
+            Refresh
+          </button>
+          <button class="button button-primary" type="button" id="createBackupButton">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Create backup
+          </button>
+        </div>
+      </header>
 
-<section class="bottomGrid">
-<div class="panel small">
-<div class="panelHead">
-<div>
-<h2>Recent Activity</h2>
-<p>Latest creations and checks, showing last 6 events</p>
-</div>
-</div>
-<div class="activity" id="activityList">
-<div class="empty">Loading activity</div>
-</div>
-</div>
-<div class="panel small">
-<div class="panelHead">
-<div>
-<h2>Check Backup Health</h2>
-<p>Run a health check on any backup</p>
-</div>
-</div>
-<div class="verifyArea">
-<p class="hint">A health check confirms the file exists, size is correct, gzip is valid and checksum matches. It is saved to verification history.</p>
-<div id="verifyResult" class="resultBox">Select Check on any row above</div>
-<div class="legend">
-<span><i class="dot ok"></i> Healthy</span>
-<span><i class="dot bad"></i> Failed</span>
-<span><i class="dot wait"></i> Pending</span>
-</div>
-</div>
-</div>
-</section>
+      <main class="content-area">
+        <!-- OVERVIEW -->
+        <section class="page-view active" id="page-overview" aria-labelledby="pageTitle">
+          <div class="section-intro">
+            <div>
+              <h2>At a glance</h2>
+              <p>Here is the latest information recorded by BackupVault.</p>
+            </div>
+            <span class="updated-label" id="lastUpdated">Waiting for the first update</span>
+          </div>
 
-<footer>
-<p>Backups live on disk in ./backups as .sql.gz. Only the list is in the database. Zero to one join keeps it fast.</p>
-</footer>
-</div>
-<script src="app.js"></script>
+          <div class="metric-grid">
+            <article class="metric-card">
+              <div class="metric-top"><span class="metric-label">Latest backup</span><span class="metric-icon icon-sage" aria-hidden="true">↥</span></div>
+              <div class="metric-value metric-value-file" id="overviewLastFile">—</div>
+              <div class="metric-foot" id="overviewLastMeta">Backup details will appear here.</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-top"><span class="metric-label">Next scheduled backup</span><span class="metric-icon icon-sand" aria-hidden="true">◷</span></div>
+              <div class="metric-value metric-value-date" id="overviewNextRun">—</div>
+              <div class="metric-foot" id="overviewScheduleMeta">Schedule information is not available yet.</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-top"><span class="metric-label">Backup storage used</span><span class="metric-icon icon-leaf" aria-hidden="true">▤</span></div>
+              <div class="metric-value" id="overviewStorage">—</div>
+              <div class="metric-foot" id="overviewStorageMeta">Total size of successful backups.</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-top"><span class="metric-label">Recent success rate</span><span class="metric-icon icon-clay" aria-hidden="true">%</span></div>
+              <div class="metric-value" id="overviewSuccessRate">—</div>
+              <div class="metric-foot" id="overviewSuccessMeta">Calculated from the latest backup attempts.</div>
+            </article>
+          </div>
+
+          <div class="content-grid content-grid-overview">
+            <section class="panel panel-wide">
+              <div class="panel-header">
+                <div><h2>Recent backups</h2><p>Backup status, file checks and restore-test results.</p></div>
+                <button class="text-button" type="button" data-page="backups">See backup history <span aria-hidden="true">→</span></button>
+              </div>
+              <div class="table-scroll">
+                <table class="data-table">
+                  <thead><tr><th>Backup</th><th>Created</th><th>Database</th><th>Backup</th><th>Integrity</th><th>Restore test</th></tr></thead>
+                  <tbody id="overviewBackupRows"><tr><td colspan="6" class="table-message">Loading backup records…</td></tr></tbody>
+                </table>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="panel-header"><div><h2>Recent activity</h2><p>Latest backup operations.</p></div></div>
+              <div class="activity-list" id="overviewActivity"><div class="table-message">Loading activity…</div></div>
+            </section>
+            <section class="panel panel-wide">
+              <div class="panel-header"><div><h2>Recent alerts</h2><p>Messages recorded by the email alert service.</p></div><button class="text-button" type="button" data-page="alerts">See alert history <span aria-hidden="true">→</span></button></div>
+              <div class="alert-summary-list" id="overviewAlerts"><div class="table-message">Loading alerts…</div></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- BACKUPS -->
+        <section class="page-view" id="page-backups" aria-label="Backups">
+          <div class="section-intro">
+            <div><h2>Backup history</h2><p>Find a backup, review its details or run an integrity check.</p></div>
+            <span class="record-count" id="backupRecordCount">0 records</span>
+          </div>
+          <section class="panel filter-panel">
+            <div class="filter-heading"><div><h2>Find a backup</h2><p>Use one or more filters to narrow the list.</p></div></div>
+            <div class="filter-grid">
+              <label class="form-field"><span>Database</span><select id="backupDatabaseFilter"><option value="">All databases</option></select></label>
+              <label class="form-field"><span>Backup status</span><select id="backupStatusFilter"><option value="">All statuses</option><option value="SUCCESS">Successful</option><option value="FAILED">Failed</option><option value="IN_PROGRESS">In progress</option></select></label>
+              <label class="form-field"><span>Created by</span><select id="backupCreatedByFilter"><option value="">All sources</option><option value="manual">Manual or CLI</option><option value="scheduler">Scheduled</option></select></label>
+              <label class="form-field"><span>From date</span><input type="date" id="backupFromDate"></label>
+              <label class="form-field"><span>To date</span><input type="date" id="backupToDate"></label>
+              <label class="form-field"><span>File name</span><input type="search" id="backupSearch" placeholder="Search by file name"></label>
+            </div>
+            <div class="filter-actions"><button class="button button-quiet" type="button" id="clearBackupFilters">Clear filters</button><button class="button button-secondary" type="button" id="applyBackupFilters">Apply filters</button></div>
+          </section>
+          <section class="panel">
+            <div class="panel-header"><div><h2>Stored backups</h2><p>Open a record to view its storage location, checksum and verification history.</p></div><span class="panel-note" id="backupStorageNote">Storage totals include successful backups.</span></div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>ID</th><th>Created</th><th>Database</th><th>File</th><th>Size</th><th>Source</th><th>Status</th><th>Integrity</th><th>Restore test</th><th>Actions</th></tr></thead>
+                <tbody id="backupRows"><tr><td colspan="10" class="table-message">Loading backup records…</td></tr></tbody>
+              </table>
+            </div>
+            <div class="panel-footer"><span id="backupFooterText">Showing recent records</span><button class="text-button" type="button" id="loadMoreBackups" hidden>Load more</button></div>
+          </section>
+        </section>
+
+        <!-- RECOVERY -->
+        <section class="page-view" id="page-recovery" aria-label="Recovery">
+          <div class="section-intro"><div><h2>Recovery</h2><p>Restore a selected backup or review the results of automated recovery checks.</p></div></div>
+          <section class="panel restore-panel">
+            <div class="panel-header"><div><h2>Restore a database</h2><p>Choose a successful backup and an existing empty destination database.</p></div><span class="section-tag">Confirmation required</span></div>
+            <form id="restoreForm" class="restore-form">
+              <label class="form-field form-field-grow"><span>Backup to restore</span><select id="restoreBackupSelect" required><option value="">Select a successful backup</option></select></label>
+              <label class="form-field form-field-grow"><span>Destination database</span><input id="restoreTargetDatabase" type="text" maxlength="64" placeholder="e.g. customer_db_restore_test" required></label>
+              <div class="restore-warning"><strong>Before you continue</strong><span>Create the destination database in MySQL first. It must exist and contain no tables or views. BackupVault will not delete existing data. The source and metadata databases are protected.</span></div>
+              <label class="confirm-line"><input id="restoreConfirm" type="checkbox" required><span>I have checked the backup and confirmed that the destination database is empty.</span></label>
+              <div><button class="button button-primary" type="submit" id="restoreSubmitButton">Restore selected backup</button></div>
+            </form>
+            <div id="restoreResult" class="inline-result" role="status" aria-live="polite">No restoration has been started from this page.</div>
+          </section>
+          <section class="panel section-panel">
+            <div class="panel-header"><div><h2>Automated restore tests</h2><p>Each test restores a backup to a temporary database and compares the saved table details.</p></div><span class="panel-note">Row counts and checksums</span></div>
+            <div class="table-scroll"><table class="data-table"><thead><tr><th>Test</th><th>Backup</th><th>Started</th><th>Original rows</th><th>Restored rows</th><th>Checksum</th><th>Result</th><th>Details</th></tr></thead><tbody id="restoreTestRows"><tr><td colspan="8" class="table-message">Loading restore tests…</td></tr></tbody></table></div>
+          </section>
+          <section class="panel section-panel">
+            <div class="panel-header"><div><h2>Restore history</h2><p>Records of manual and dashboard restoration attempts.</p></div></div>
+            <div class="table-scroll"><table class="data-table"><thead><tr><th>Restore</th><th>Backup</th><th>Destination</th><th>Restored at</th><th>Restored by</th><th>Duration</th><th>Status</th></tr></thead><tbody id="restoreHistoryRows"><tr><td colspan="7" class="table-message">Loading restore history…</td></tr></tbody></table></div>
+          </section>
+        </section>
+
+        <!-- ALERTS -->
+        <section class="page-view" id="page-alerts" aria-label="Alerts">
+          <div class="section-intro"><div><h2>Alerts</h2><p>Review backup and recovery warnings, along with recorded email delivery.</p></div><button class="button button-secondary" type="button" id="refreshAlertsButton">Refresh alerts</button></div>
+          <div class="alert-type-grid">
+            <article class="alert-type-card"><span>Backup failed</span><strong id="alertBackupFailed">—</strong></article>
+            <article class="alert-type-card"><span>Restore test failed</span><strong id="alertRestoreFailed">—</strong></article>
+            <article class="alert-type-card"><span>No backup in 48 hours</span><strong id="alertNoBackup">—</strong></article>
+            <article class="alert-type-card"><span>Storage above threshold</span><strong id="alertStorageHigh">—</strong></article>
+          </div>
+          <section class="panel">
+            <div class="panel-header"><div><h2>Email alert history</h2><p>Delivery status saved by BackupVault. A sent status means the SMTP server accepted the message.</p></div><span class="panel-note" id="alertRecordCount">No records loaded</span></div>
+            <div class="table-scroll"><table class="data-table"><thead><tr><th>Alert</th><th>Created</th><th>Type</th><th>Backup</th><th>Message</th><th>Recipient</th><th>Email status</th></tr></thead><tbody id="alertRows"><tr><td colspan="7" class="table-message">Loading alerts…</td></tr></tbody></table></div>
+          </section>
+          <p class="page-footnote">Email status records server acceptance; it does not confirm that a recipient opened the message.</p>
+        </section>
+
+        <!-- SCHEDULE -->
+        <section class="page-view" id="page-schedule" aria-label="Schedule">
+          <div class="section-intro"><div><h2>Schedule</h2><p>See when backups are planned and how often alert conditions are checked.</p></div><span class="read-only-tag">Read-only settings</span></div>
+          <section class="schedule-overview panel">
+            <div class="schedule-main"><div class="schedule-heading-row"><span class="schedule-label">Backup schedule</span><span id="scheduleRuntimeStatus" class="status-badge status-neutral">Checking</span></div><h2 id="scheduleHumanText">—</h2><p id="scheduleDescription">Checking the running scheduler…</p><code id="scheduleCron" class="cron-code">—</code></div>
+            <div class="schedule-next"><span class="schedule-label">Next scheduled backup</span><strong id="scheduleNextRun">—</strong><small id="scheduleTimezone">Timezone: —</small></div>
+          </section>
+          <div class="settings-grid">
+            <article class="setting-card"><span class="setting-label">Timezone</span><strong id="settingTimezone">—</strong><small>Timezone used by the scheduler.</small></article>
+            <article class="setting-card"><span class="setting-label">Retention setting</span><strong id="settingRetention">—</strong><small>Configured retention period. Automatic deletion is not currently shown as active.</small></article>
+            <article class="setting-card"><span class="setting-label">Alert check interval</span><strong id="settingAlertInterval">—</strong><small>How often alert conditions are checked.</small></article>
+            <article class="setting-card"><span class="setting-label">Missing-backup threshold</span><strong id="settingNoBackup">—</strong><small>Time without a successful backup before an alert.</small></article>
+            <article class="setting-card"><span class="setting-label">Storage alert threshold</span><strong id="settingStorageThreshold">—</strong><small>Disk usage threshold for a storage warning.</small></article>
+            <article class="setting-card"><span class="setting-label">Schedule last updated</span><strong id="settingUpdated">—</strong><small>When the saved schedule record was last updated.</small></article>
+          </div>
+          <div class="notice-box"><strong>Changing the schedule</strong><p>These settings are displayed from the running application and saved configuration. Schedule changes are made through the project configuration and take effect after the backend restarts.</p></div>
+        </section>
+
+        <!-- CLI GUIDE -->
+        <section class="page-view" id="page-cli" aria-label="Command-line guide">
+          <div class="section-intro"><div><h2>Command-line guide</h2><p>Useful commands for creating, checking and restoring backups from PowerShell.</p></div><span class="read-only-tag">Run from project folder</span></div>
+          <div class="cli-intro panel"><div><span class="cli-kicker">GETTING STARTED</span><h2>Open a terminal in the project folder</h2><p>Activate the virtual environment before running these commands. Each example uses the Python script included with BackupVault.</p></div><pre><code>python cli\backup_vault_cli.py --help</code></pre></div>
+          <div class="cli-command-grid" id="cliCommandList"></div>
+          <div class="notice-box"><strong>Restore safety</strong><p>Create the destination database in MySQL before restoring. It must be empty. BackupVault asks for confirmation and refuses protected or non-empty databases.</p></div>
+        </section>
+      </main>
+
+      <footer class="app-footer"><span>BackupVault</span><span>Database backup and recovery workspace</span></footer>
+    </div>
+  </div>
+
+  <dialog id="backupDetailsDialog" class="details-dialog">
+    <div class="dialog-header"><div><span class="dialog-kicker">BACKUP DETAILS</span><h2 id="detailsTitle">Backup details</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Close dialog">×</button></div>
+    <div id="backupDetailsContent" class="dialog-content"><p class="table-message">Loading backup details…</p></div>
+    <div class="dialog-actions" id="backupDetailsActions"></div>
+  </dialog>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>
