@@ -1,0 +1,9 @@
+fastapi==0.110.0
+uvicorn==0.29.0
+mysql-connector-python==8.4.0
+python-dotenv==1.0.0
+APScheduler==3.10.4
+typer==0.27.3
+rich==15.0.0
+pydantic==2.13.5
+starlette==0.36.3
